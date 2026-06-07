@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <title>PDF zu Anki CSV</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 720px; margin: 40px auto; padding: 0 16px; }
+    label, button { display: block; margin-top: 16px; }
+    textarea, input, button { width: 100%; font-size: 16px; padding: 10px; }
+    button { cursor: pointer; }
+    .status { margin-top: 16px; white-space: pre-wrap; }
+  </style>
+</head>
+<body>
+  <h1>PDF zu Anki CSV</h1>
+
+  <label>
+    PDF auswählen
+    <input id="pdf" type="file" accept="application/pdf">
+  </label>
+
+  <label>
+    Karten pro Thema
+    <input id="cardsPerTopic" type="number" min="1" max="30" value="10">
+  </label>
+
+  <label>
+    Zusatzanweisung
+    <textarea id="instruction" rows="5">Erstelle aktive Wiederholungskarten für Anki. Die Karten bestehen aus Front und Back. Verwende ausschließlich Informationen aus dem PDF. Keine externen Informationen.</textarea>
+  </label>
+
+  <button id="start">CSV erstellen</button>
+
+  <div id="status" class="status"></div>
+
+  <script>
+    const WEBHOOK_URL = "https://DEINE-DOMAIN/webhook/pdf-to-anki";
+
+    document.getElementById("start").addEventListener("click", async () => {
+      const file = document.getElementById("pdf").files[0];
+      const cardsPerTopic = document.getElementById("cardsPerTopic").value;
+      const instruction = document.getElementById("instruction").value;
+      const status = document.getElementById("status");
+
+      if (!file) {
+        status.textContent = "Bitte PDF auswählen.";
+        return;
+      }
+
+      status.textContent = "PDF wird hochgeladen und verarbeitet...";
+
+      const formData = new FormData();
+      formData.append("file", file);
+      formData.append("cardsPerTopic", cardsPerTopic);
+      formData.append("instruction", instruction);
+
+      try {
+        const res = await fetch(WEBHOOK_URL, {
+          method: "POST",
+          body: formData
+        });
+
+        if (!res.ok) {
+          const text = await res.text();
+          throw new Error(`Fehler ${res.status}: ${text}`);
+        }
+
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = "anki_import.csv";
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+
+        URL.revokeObjectURL(url);
+        status.textContent = "Fertig. CSV wurde heruntergeladen.";
+      } catch (err) {
+        status.textContent = "Fehler:\n" + err.message;
+      }
+    });
+  </script>
+</body>
+</html>
